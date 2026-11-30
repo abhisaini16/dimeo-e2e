@@ -352,3 +352,17 @@ diff vs `--dry` clean.
 - No Dhanesh Merimbula tasks were pending in `dimeo-actions` (tonight's had already run); nothing deleted.
   Tonight's failed Shashika/Mohammed runs were NOT re-run.
 - Image `dimeo-checkin:7bbb7ee` (Cloud Build `600a9a25-2a74-4b8b-9b86-e20e67881e8a`) deployed to job `dimeo-checkin`; the 12:05am planner on Fri 20 Nov is the first to use it.
+
+### 2026-11-30 ~8:25pm (Abhi, pt207u): DIMEO-confirmed work-email logins — secret `checkin-sites` v22
+DIMEO confirmed (info@ thread "Email change request – 10 CBR Facilities cleaners", 30 Nov 2:55pm) the Dimeo (DAS)
+login change for 8 cleaners; tonight's runs for the ones in this automation failed at login. Each new login was
+verified once (fresh session, lands on /mobile/shifts/) before the change. Password = the shared cleaner password.
+- `yass`: Anshika -> `anshika@mailbx.au`
+- `kingston-gallagher`, `qbe`: Rinzin Wangmo -> `rinzin.wangmo@mailbx.au`
+- `psd-woden`, `psd-tuggeranong`: Chencho Pelzom -> `chencho.pelzom@mailbx.au`
+- `psd-queenbeyan`: Dorji Tandin -> `dorji.tandin@mailbx.au`
+No rebuild (job mounts `latest`). Today's failed runs re-queued by hand as `emailfix-*` Cloud Tasks (same payload,
+`manual-<site>` / `now-yass-*`), spaced >=3 min from other tasks and ~30+ min between same-login sites.
+NOT changed (DIMEO hasn't confirmed yet): Kinga (`westfield-woden-hcf`, `psd-manuka`), Ugyen Zeppa (`bmd`, `ph-*`),
+Kinley, Rajat, Shikha, Shashika, Minh, Bimal, Dhanesh, Abrar (Aashu login). Birendra/Ugyen Choden: reverting to Gmail.
+When DIMEO confirms more, copy latest secret, set `email`+`password` for that person's entries, add a version.

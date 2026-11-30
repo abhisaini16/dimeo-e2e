@@ -381,6 +381,7 @@ that login is still checked in or out at other sites.
   check-in/out, and same-login spacing against Fyshwick/Queenbeyan/Suncorp does not apply to this run.
 - Verified read-only (fresh session, list My Cleans cards only, no shift opened): Abhi's login works (lands on
   `/mobile/shifts/`); Jindabyne cards are present, including Mon 30 Nov 4:00pm → Tue 1 Dec 9:00am, not checked in.
+- Image `australia-southeast1-docker.pkg.dev/cbr-automation-510513/dimeo/dimeo-checkin:eb38c44` (Cloud Build `26ff2e8d-ff9a-44aa-ab13-7b11ca38332e`) deployed to job `dimeo-checkin`.
 - First run is tonight 30 Nov 11:50pm Sydney via the Scheduler cron (no extra Cloud Task, to avoid a double run).
   Note: at that minute this login may still be checked in at Fyshwick (checkout queued 11:54:33pm) and Suncorp
   Phillip (check-in only, window to 11:59pm). The runner opens the Jindabyne card specifically; if the portal

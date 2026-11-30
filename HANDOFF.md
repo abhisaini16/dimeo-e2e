@@ -37,6 +37,7 @@ Playwright scripts log in to the Dimeo cleaner portal (`portal.dimeo.com.au`) an
   - `dimeo-daily-batch` 6:00pm Mon-Fri (`scripts/run-checkin-final.js`): sites in order with a 5-min gap; PSD sites Mon/Wed/Fri only;
     Kingston-Gallagher, QBE, Suncorp-Phillip are check-in only; PSD-Manuka is held until 6:45pm (shares a login with Griffith).
   - `dimeo-bega-medical` 10:00pm Mon-Fri, check-in only.
+  - `dimeo-jindabyne-nightly` **11:50pm every night**: check-in then immediate check-out at Jindabyne PO (`scripts/run-manual.js`, `SITE_ID=jindabyne`) on the Abhi Abhi login (`abhiaus980@`, same as Fyshwick/Queenbeyan/Suncorp). Intentionally not in the planner `SITES` list (no random schedule, not held for same-login spacing). Added 2026-11-30.
 - **Per-site windows** are in `scripts/lib/<site>-schedule.js` (deterministic hash of the date). Check-in windows are 10-15 min wide on 5-minute marks.
   Mon-Fri only: yass (5:00-5:15pm), cooma (5:45-6:00pm), macquarie, bega-po, merimbula, griffith, narooma, mawson, phillip, mitchell, dickson (6:00-6:10pm).
   Weekday + Saturday: queenbeyan, kingston, fyshwick, belconnen (6:15-6:30pm, same window both day-types since 2026-10-08), weston, greenway.
@@ -192,7 +193,7 @@ Hostname `cbr-pi`, user `cbr-pi`, Debian 13, Sydney time, microSD, Wi-Fi. Passwo
 
 ## Owner preferences
 - Telegram times in the normal 12-hour clock. Pi screen = Raspberry Pi Connect, always. Command51 bot is for its own operations only; Pi things use the Pi-Admin bot.
-- Jindabyne is out of scope. Change the weak passwords is an OPEN item (they were shared in chat); A$12 hard cap is still off.
+- Jindabyne was out of scope until 2026-11-30; it now runs nightly at 11:50pm Sydney (see `dimeo-jindabyne-nightly` below). Change the weak passwords is an OPEN item (they were shared in chat); A$12 hard cap is still off.
 - **BMD (Whitlam Site Shed) added 2026-10-18**, no longer out of scope: owner gave the real address/coords (Coppins Crossing
   Road, Whitlam ACT; -35.281466/149.043711, replacing the old no-street-address placeholder) and asked for a daily sign-in/out
   attempt using the abhiaus980 login (same as Fyshwick/Queenbeyan) — NOT the old Ugyenzeppa55 login checkin-sites.json had on
@@ -366,3 +367,21 @@ No rebuild (job mounts `latest`). Today's failed runs re-queued by hand as `emai
 NOT changed (DIMEO hasn't confirmed yet): Kinga (`westfield-woden-hcf`, `psd-manuka`), Ugyen Zeppa (`bmd`, `ph-*`),
 Kinley, Rajat, Shikha, Shashika, Minh, Bimal, Dhanesh, Abrar (Aashu login). Birendra/Ugyen Choden: reverting to Gmail.
 When DIMEO confirms more, copy latest secret, set `email`+`password` for that person's entries, add a version.
+
+### 2026-11-30 ~8:55pm (Abhi, pt220u): Jindabyne nightly on Abhi's login — secret `checkin-sites` v23
+Holly Adam (offboarded) was still the `jindabyne` login in the secret. Abhi asked to automate Jindabyne Post Office
+(JINDABYNE-6, 6 GIPPSLAND ST-PO, Dimeo site 13162) with the Abhi Abhi login (`abhiaus980@gmail.com`, same password as
+the `fyshwick` entry), check-in and check-out back-to-back at about 11:50pm Sydney every night, regardless of whether
+that login is still checked in or out at other sites.
+- Secret `checkin-sites` **v23**: `jindabyne` email+password copied from `fyshwick`. Job mounts `latest`.
+- New fixed-time job `jindabyne-nightly` in `jobs.js` (`cron: '50 23 * * *'`, Australia/Sydney) running
+  `scripts/run-manual.js` with `SITE_ID=jindabyne` (mode `both`). Scheduler job `dimeo-jindabyne-nightly`.
+  Existing images already understand the arg `manual-jindabyne`; the named job is in the image from this commit.
+- Not added to planner `SITES` / `PLAN_SITES`, so the 12:05am planner will not also queue a random Jindabyne
+  check-in/out, and same-login spacing against Fyshwick/Queenbeyan/Suncorp does not apply to this run.
+- Verified read-only (fresh session, list My Cleans cards only, no shift opened): Abhi's login works (lands on
+  `/mobile/shifts/`); Jindabyne cards are present, including Mon 30 Nov 4:00pm → Tue 1 Dec 9:00am, not checked in.
+- First run is tonight 30 Nov 11:50pm Sydney via the Scheduler cron (no extra Cloud Task, to avoid a double run).
+  Note: at that minute this login may still be checked in at Fyshwick (checkout queued 11:54:33pm) and Suncorp
+  Phillip (check-in only, window to 11:59pm). The runner opens the Jindabyne card specifically; if the portal
+  blocks a second site while another is open, the run will fail and Fyshwick's own checkout is left untouched.

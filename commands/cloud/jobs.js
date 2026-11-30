@@ -20,6 +20,13 @@ for (const site of SITES) {
 // Fixed-time jobs that still run straight from Cloud Scheduler.
 jobs['daily-batch'] = { script: 'scripts/run-checkin-final.js', env: {}, cron: '0 18 * * 1-5' };
 jobs['bega-medical'] = { script: 'scripts/run-bega-medical.js', env: {}, cron: '0 22 * * *' };
+
+// Jindabyne PO: check-in then immediate check-out at 11:50pm Sydney every night, on
+// the Abhi Abhi login (same as Fyshwick / Queenbeyan / Suncorp). Kept out of the
+// planner SITES list so it is not also randomly scheduled, and so it is not held
+// for same-login spacing — Abhi asked (2026-11-30) that this run regardless of
+// whether that login is still checked in or out at other sites.
+jobs['jindabyne-nightly'] = { script: 'scripts/run-manual.js', env: { SITE_ID: 'jindabyne' }, cron: '50 23 * * *' };
 // BMD (Whitlam Site Shed): real shift is Tue/Wed/Fri 9am-2pm only, but this fires every
 // day on purpose at a fixed midday time — see run-bmd-checkin.js for why.
 // 2026-10-30: Abhi asked to limit it to Tue/Wed/Fri only (the real shift days).

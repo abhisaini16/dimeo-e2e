@@ -32,7 +32,7 @@ const MATCHERS = {
   'PSD-Queenbeyan':      { all: ['PSD', 'QUEANBEYAN'] },                // NOT confirmed verbatim
   'PSD-Tuggeranong':     { all: ['PSD', 'TUGG'] },                      // NOT confirmed verbatim; 'TUGG' covers Tuggeranong/Tuggernong spelling
   'PSD-Woden':           { all: ['PSD', 'WODEN'] },                     // NOT confirmed verbatim
-  'Cooma-PO':            { all: ['COOMA'] },                            // confirmed shift exists as "COOMA-VALE ST-PO"; NOTE address mismatch, see sites.json
+  'Cooma-PO':            { all: ['COOMA', 'VALE'] },                    // confirmed: "COOMA-VALE ST-PO" (Minh). Must not match Sharp St.
   'BMD':                 { all: ['WHITLAM'] },                          // confirmed: "Whitlam Site Shed"
   'Yass-PO':             { all: ['YASS'] },                             // confirmed: "YASS-COMUR ST-MX"
   // Partnered Health (DAS live from 2026-10-30). Card text NOT confirmed verbatim yet; the
@@ -45,6 +45,8 @@ const MATCHERS = {
   'Bowral-PO':           { all: ['BOWRAL'] },                           // confirmed card: "BOWRAL-BONG BONG ST-PO"
   'Moss-Vale-PO':        { all: ['MOSS VALE'] },                        // confirmed card: "MOSS VALE-CLARENCE ST-PO"
   'Mittagong-PO':        { all: ['MITTAGONG'] },                        // confirmed card: "MITTAGONG-CENTRE MAIN ST-PO"
+  'Cooma-Sharp-PO':      { all: ['COOMA', 'SHARP'] },                   // confirmed: "COOMA-SHARP ST-PO" (Francis)
+  'Ulladulla-PO':        { all: ['ULLADULLA'] },                        // confirmed: "ULLADULLA-83 PRINCES HWY-PO"
 };
 
 function cardMatchesSite(cardText, siteKey) {

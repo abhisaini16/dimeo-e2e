@@ -1,7 +1,7 @@
 // Checks in to Ulladulla-PO at today's deterministic target (somewhere in 5:00-5:15pm Sydney
-// time, derived from a hash of today's date — see lib/ulladulla-schedule.js). The workflow
-// fires this once, early; it sleeps the precise remaining amount itself, so there's
-// exactly one invocation for check-in per day, not a series of polls.
+// time, derived from a hash of today's date — see lib/ulladulla-schedule.js) and checks out
+// immediately in the same session (within ~1 minute). The planner does not queue a separate
+// checkout task, so this is the only invocation per day.
 const sitesList = require('../tests/data/checkin-sites.json');
 const { runGroup } = require('./lib/checkin-runner');
 const { postResultsToGitHubIssue } = require('./lib/notify');
@@ -25,19 +25,19 @@ const { sydneyNow, computeTargets } = require('./lib/ulladulla-schedule');
     console.log('Manual run — skipping wait, checking in immediately.');
   }
 
-  const group = { id: 'ulladulla-checkin', label: 'Ulladulla PO (check-in)', email: entry.email, password: entry.password, sites: [entry.site] };
-  const results = await runGroup(group, { mode: 'checkin' });
+  const group = { id: 'ulladulla-checkin', label: 'Ulladulla PO (check-in + out)', email: entry.email, password: entry.password, sites: [entry.site] };
+  const results = await runGroup(group, { mode: 'both' });
 
-  console.log('\n=== Ulladulla check-in result ===');
+  console.log('\n=== Ulladulla check-in + out result ===');
   for (const r of results) console.log(`  ${r.site}: ${r.status}`);
 
   const nowStr = new Date().toLocaleString('en-AU', { timeZone: 'Australia/Sydney' });
-  postResultsToGitHubIssue(results, 'Ulladulla Check-in', nowStr);
+  postResultsToGitHubIssue(results, 'Ulladulla Check-in + out', nowStr);
 
-  const BENIGN = ['checked-in', 'already-checked-in', 'already-done', 'no-active-shift', 'no-shift-today'];
+  const BENIGN = ['done', 'already-done', 'checked-in', 'already-checked-in', 'checked-in-awaiting-checkout', 'no-active-shift', 'no-shift-today'];
   process.exit(results.some((r) => !BENIGN.includes(r.status)) ? 1 : 0);
 })().catch((err) => {
   console.error('ERROR:', err.message);
-  postResultsToGitHubIssue([{ site: '(crash)', status: `error: ${err.message}` }], 'Ulladulla Check-in', new Date().toLocaleString('en-AU', { timeZone: 'Australia/Sydney' }));
+  postResultsToGitHubIssue([{ site: '(crash)', status: `error: ${err.message}` }], 'Ulladulla Check-in + out', new Date().toLocaleString('en-AU', { timeZone: 'Australia/Sydney' }));
   process.exit(1);
 });

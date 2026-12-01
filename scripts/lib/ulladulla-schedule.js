@@ -1,6 +1,7 @@
 // Deterministic daily randomness for the Ulladulla PO schedule (7 days, including weekends).
 // Hash of today's date -> the same targets are derived independently by every caller.
-// Check-in lands somewhere in 5:00pm-5:15pm; check-out 75-90 min after that.
+// Check-in lands somewhere in 5:00pm-5:15pm; check-out is within ~1 minute
+// (same Cloud Run job does both; no long stay).
 function simpleHash(str) {
   let h = 0;
   for (let i = 0; i < str.length; i++) {
@@ -22,7 +23,7 @@ function computeTargets(base) {
   const checkinOffsetSec = simpleHash(dateKey + '-ulladulla-checkin') % (15 * 60 + 1); // 5:00pm-5:15pm
   checkinTarget.setSeconds(checkinTarget.getSeconds() + checkinOffsetSec);
 
-  const delayMin = 75 + (simpleHash(dateKey + '-ulladulla-checkout-delay') % 16); // 75-90 min
+  const delayMin = 1; // check out within ~1 minute of check-in (Abhi, 2026-12-02)
   const checkoutTarget = new Date(checkinTarget.getTime() + delayMin * 60_000);
 
   return { checkinTarget, checkoutTarget, delayMin, dateKey };

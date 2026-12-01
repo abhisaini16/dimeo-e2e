@@ -26,6 +26,11 @@ const { sendTelegramText } = require('../scripts/lib/notify');
 const DISABLED_SITES = new Set(['city-post', 'merimbula']);
 const PLAN_SITES = SITES.filter((s) => !DISABLED_SITES.has(s));
 
+// Check-in job also checks out immediately (~1 min session). Still sequenced as a short
+// block for same-login spacing, but no separate checkout Cloud Task (a second job 1 min
+// later would overlap the first, same login).
+const IMMEDIATE_CHECKOUT = new Set(['ulladulla']);
+
 const PROJECT = process.env.GCP_PROJECT || 'cbr-automation-510513';
 const REGION = process.env.GCP_REGION || 'australia-southeast1';
 const QUEUE = 'dimeo-actions';
@@ -218,6 +223,7 @@ async function enqueue(token, name, whenMs, jobName) {
     if (!t) { lines.push(`➖ ${site}: no shift today`); continue; }
     if (!acct[site]) throw new Error(`no account for ${site} in checkin-sites.json`);
     for (const [action, target] of [['checkin', t.checkinTarget], ['checkout', t.checkoutTarget]]) {
+      if (action === 'checkout' && IMMEDIATE_CHECKOUT.has(site)) continue;
       events.push({ site, action, account: acct[site], orig: target.getTime(), dateKey: t.dateKey });
     }
   }
@@ -271,8 +277,12 @@ async function enqueue(token, name, whenMs, jobName) {
     for (const e of final) { (bySite[e.site] ||= {})[e.action] = e.time; }
     const siteLine = (site, withEmail = false) => {
       const p = bySite[site];
-      if (!p || !p.checkin || !p.checkout) return null;
+      if (!p || !p.checkin) return null;
       const email = withEmail ? ` (${acct[site]})` : '';
+      if (!p.checkout) {
+        if (!IMMEDIATE_CHECKOUT.has(site)) return null;
+        return `• ${names[site] || site}${email}: ${fmt(p.checkin)} in → out within 1 min`;
+      }
       return `• ${names[site] || site}${email}: ${fmt(p.checkin)} in → ${fmt(p.checkout)} out`;
     };
 

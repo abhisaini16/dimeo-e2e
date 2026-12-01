@@ -42,6 +42,9 @@ const MATCHERS = {
   'PH-Kingston':         { all: [], any: ['WENTWORTH', 'KINGSTON'], excludeAny: ['GALLAGHER', 'GILES', 'BELCONNEN', 'AINSLIE', 'JERRABOMBERRA'] },
   'PH-Jerrabomberra':    { all: ['JERRABOMBERRA'] },                    // Dimeo site 12145; card text not confirmed verbatim
   'HCF-Phillip':         { all: ['HCF'] },                               // confirmed: "Phillip Branch / HCF" (site registration pending as of 2026-10-18, so not clickable yet)
+  'Bowral-PO':           { all: ['BOWRAL'] },                           // confirmed card: "BOWRAL-BONG BONG ST-PO"
+  'Moss-Vale-PO':        { all: ['MOSS VALE'] },                        // confirmed card: "MOSS VALE-CLARENCE ST-PO"
+  'Mittagong-PO':        { all: ['MITTAGONG'] },                        // confirmed card: "MITTAGONG-CENTRE MAIN ST-PO"
 };
 
 function cardMatchesSite(cardText, siteKey) {

@@ -31,7 +31,7 @@ const { iconFor, postResultsToGitHubIssue } = require('./lib/notify');
 
   postResultsToGitHubIssue(results, 'Bega-Medical Check-in', nowStr);
 
-  const BENIGN = ['done', 'already-done', 'no-active-shift', 'no-shift-today', 'checked-in-awaiting-checkout'];
+  const BENIGN = ['done', 'already-done', 'no-active-shift', 'no-shift-today', 'checked-in-awaiting-checkout', 'checked-in', 'already-checked-in'];
   process.exit(results.some((r) => !BENIGN.includes(r.status)) ? 1 : 0);
 })().catch((err) => {
   console.error('ERROR:', err.message);

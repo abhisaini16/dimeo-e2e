@@ -386,3 +386,14 @@ that login is still checked in or out at other sites.
   Note: at that minute this login may still be checked in at Fyshwick (checkout queued 11:54:33pm) and Suncorp
   Phillip (check-in only, window to 11:59pm). The runner opens the Jindabyne card specifically; if the portal
   blocks a second site while another is open, the run will fail and Fyshwick's own checkout is left untouched.
+
+### 2026-12-02 ~12:20am (Abhi, pt238u/pt239u): Bega-Medical exit fix; Bowral/Moss Vale/Mittagong site data — secret `checkin-sites` v25, image `a263a4e`
+- `scripts/run-bega-medical.js`: treat `checked-in` and `already-checked-in` as benign (same list as daily-batch). The 1 Dec 10pm Bega-Medical check-in succeeded but the job exited 1 because only `checked-in-awaiting-checkout` was listed.
+- Daily-batch check-in-only sites (Kingston-Gallagher, QBE, Suncorp-Phillip, PH-Jerrabomberra, etc.) were left unchanged: 1 Dec shifts that checked in were marked **Attended** by the portal with `Check out: -`. Adding automated checkouts is not a clean change.
+- Secret `checkin-sites` **v25**: added `bowral` and `mittagong` on Nisarg's working Dimeo login `nisargkumar.karnavat@mailbx.au` (Gmail no longer signs in), and `moss-vale` on Birendra's Gmail `birendrabistcv020@gmail.com`. Job mounts `latest`. Local `/home/box/secrets/dimeo-work/cs.json` synced.
+- `tests/data/sites.json` + `site-matchers.js` entries for Bowral-PO, Moss-Vale-PO, Mittagong-PO (Dimeo lat/long). **Not** added to planner `SITES` yet:
+  - Wed 2 Dec roster: Bowral 3015909 and Mittagong 3016171 assigned to Nisarg; Moss Vale 3016433 assigned to Birendra. All 4:00pm → 9:00am next day, Mon–Fri.
+  - Nisarg's login can see Bowral and Mittagong cards, but every card is **Pending Site Registration** (not clickable). Site registrations RQ41202/41208/41211 are Service Partner Action, blocked on JLL Generic Induction RQ41203 and JLL Vendor Training RQ41204 (cannot approve, `canApprove: false`).
+  - Birendra's Gmail login works but is stuck on `/app/cleaner-registration/confirm-details/` and cannot see shifts, including Moss Vale. His Moss Vale registration RQ41210 is likewise blocked on JLL inductions RQ41206/41207.
+- Image `australia-southeast1-docker.pkg.dev/cbr-automation-510513/dimeo/dimeo-checkin:a263a4e` (Cloud Build `11286879-a141-4dba-825d-b70b08bd9c4a`) deployed to job `dimeo-checkin`.
+- 2 Dec 12:05am planner had already queued today's PO jobs (logins in v24 all signed in). Those tasks will pick up secret `latest` (v25) when they run; existing emails unchanged. Once site registrations are approved, add the three ids to `SITES` + `MON_FRI_ONLY`, redeploy, and re-run the planner.

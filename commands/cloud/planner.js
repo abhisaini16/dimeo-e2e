@@ -23,7 +23,9 @@ const { sendTelegramText } = require('../scripts/lib/notify');
 // 2026-11-19 (Abhi): Merimbula moved fully to Shashika (`merimbula-shashika`, after her
 // Bega PO session) once Daniel approved RQ40820 and DAS rostered her on schedule 2525.
 // Dhanesh's old `merimbula` entry is no longer planned (else two people check in there).
-const DISABLED_SITES = new Set(['city-post', 'merimbula']);
+// 2026-12-02 (Abhi): Cooma Vale St (`cooma`) is not an active Post Office (Google Maps);
+// keep Sharp St (`cooma-sharp`) only. Scripts + secret entry stay for manual use.
+const DISABLED_SITES = new Set(['city-post', 'merimbula', 'cooma']);
 const PLAN_SITES = SITES.filter((s) => !DISABLED_SITES.has(s));
 
 // Check-in job also checks out immediately (~1 min session). Still sequenced as a short

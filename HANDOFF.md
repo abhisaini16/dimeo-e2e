@@ -421,3 +421,7 @@ that login is still checked in or out at other sites.
 - New sites `bowral`, `mittagong`, `moss-vale` (Bowral-PO / Mittagong-PO / Moss-Vale-PO), **Mon-Fri only** (`MON_FRI_ONLY`), all on Nisarg's login. `scripts/lib/nisarg-chain.js` + per-site `<site>-schedule.js`, `scripts/run-<site>-checkin|checkout.js` (cloned from Ulladulla), ids added to `jobs.js` `SITES`.
 - Timing (Abhi): each site is one ~1 min session (check-in job does `mode: 'both'`, planner `IMMEDIATE_CHECKOUT`, no separate checkout task). Bowral starts exactly 5:30pm, Mittagong 50-70 min later, Moss Vale 50-70 min after Mittagong (deterministic hash of the date). All three are in `EXACT_SITES` so clash-spacing doesn't move them.
 - Secret **v30**: `moss-vale` repointed from Birendra's Gmail to Nisarg's login (`bowral`/`mittagong` already on Nisarg since v25). 40 entries.
+
+### 2026-12-02 ~10:45pm (Abhi, t286u): stop Cooma Vale St automation; Sharp St only
+- `cooma` (COOMA-VALE ST-PO, 25 Vale Street, Dimeo site 15069) added to planner `DISABLED_SITES` (same pattern as Kinley `city-post`). Scripts and the `cooma` secret entry stay for manual use. `cooma-sharp` (site 15544, Minh's login as of secret v31) remains planned.
+- No secret change (still v31). No Vale St Cloud Tasks were queued for tonight or 3 Dec (2 Dec Vale St already finished; 3 Dec planner had not run yet).

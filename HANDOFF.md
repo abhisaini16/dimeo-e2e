@@ -415,3 +415,9 @@ that login is still checked in or out at other sites.
 - With the short session, Ulladulla no longer pushes Queenbeyan/Fyshwick later. Queenbeyan is still after the 6pm Suncorp batch (not its raw 6:12pm), back to the pre-long-stay times.
 - Image `australia-southeast1-docker.pkg.dev/cbr-automation-510513/dimeo/dimeo-checkin:4a52350` (Cloud Build `fc2a9c6e-a1ae-4f50-aa1a-d1a8d40c1ff4`) deployed. Secret still **v26** (no login change).
 - 2 Dec (Wed) times after re-plan (AEDT): Ulladulla **5:06 pm in → out within 1 min** (`ulladulla-checkin-2026-12-2-1706`); Queenbeyan **6:48 pm–8:38 pm**; Fyshwick **9:27 pm–12:08 am** (Thu 3 Dec). The later 6:56 pm Ulladulla in/out and pushed Queenbeyan/Fyshwick tasks were deleted. Nine restored task names had been deleted earlier today and could not be reused (Cloud Tasks 409 tombstone); they were re-created with a `-b` suffix at the same fire times. Queue is 43 unique tasks, no duplicates.
+
+### 2026-12-02 ~10:20pm (Abhi): Bowral, Mittagong, Moss Vale POs added to the planner — secret `checkin-sites` v30
+- Dimeo approved Nisarg's site registrations (Bowral/Mittagong/Moss Vale cards are clickable on `nisargkumar.karnavat@mailbx.au`). Moss Vale shifts also show on Nisarg's login now.
+- New sites `bowral`, `mittagong`, `moss-vale` (Bowral-PO / Mittagong-PO / Moss-Vale-PO), **Mon-Fri only** (in `MON_FRI_ONLY`), all on Nisarg's login. Added `scripts/lib/<site>-schedule.js` + `scripts/run-<site>-checkin|checkout.js` (cloned from Cooma Sharp St) and added the ids to `jobs.js` `SITES`.
+- Windows: Bowral in 5:00-5:15pm, Mittagong 6:45-7:00pm, Moss Vale 8:45-9:00pm, each out 60-75 min later; planner same-login spacing (27-34 min between sessions) pushes them as needed.
+- Secret **v30**: `moss-vale` repointed from Birendra's Gmail to Nisarg's login (`bowral`/`mittagong` already on Nisarg since v25). 40 entries.

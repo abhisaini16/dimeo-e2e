@@ -1,7 +1,7 @@
-// Checks in to Moss-Vale-PO at today's deterministic target (somewhere in 8:45pm-9:00pm Sydney
-// time, derived from a hash of today's date — see lib/moss-vale-schedule.js). The workflow
-// fires this once, early; it sleeps the precise remaining amount itself, so there's
-// exactly one invocation for check-in per day, not a series of polls.
+// Checks in to the moss-vale PO at today's deterministic target (Bowral 5:30pm, then Mittagong and Moss Vale
+// 50-70 min apart; see lib/nisarg-chain.js and lib/moss-vale-schedule.js) and checks out
+// immediately in the same session (within ~1 minute). The planner does not queue a separate
+// checkout task, so this is the only invocation per day.
 const sitesList = require('../tests/data/checkin-sites.json');
 const { runGroup } = require('./lib/checkin-runner');
 const { postResultsToGitHubIssue } = require('./lib/notify');
@@ -25,19 +25,19 @@ const { sydneyNow, computeTargets } = require('./lib/moss-vale-schedule');
     console.log('Manual run — skipping wait, checking in immediately.');
   }
 
-  const group = { id: 'moss-vale-checkin', label: 'Moss Vale PO (check-in)', email: entry.email, password: entry.password, sites: [entry.site] };
-  const results = await runGroup(group, { mode: 'checkin' });
+  const group = { id: 'moss-vale-checkin', label: 'Moss Vale PO (check-in + out)', email: entry.email, password: entry.password, sites: [entry.site] };
+  const results = await runGroup(group, { mode: 'both' });
 
-  console.log('\n=== Moss Vale check-in result ===');
+  console.log('\n=== Moss Vale check-in + out result ===');
   for (const r of results) console.log(`  ${r.site}: ${r.status}`);
 
   const nowStr = new Date().toLocaleString('en-AU', { timeZone: 'Australia/Sydney' });
-  postResultsToGitHubIssue(results, 'Moss Vale Check-in', nowStr);
+  postResultsToGitHubIssue(results, 'Moss Vale Check-in + out', nowStr);
 
-  const BENIGN = ['checked-in', 'already-checked-in', 'already-done', 'no-active-shift', 'no-shift-today'];
+  const BENIGN = ['done', 'already-done', 'checked-in', 'already-checked-in', 'checked-in-awaiting-checkout', 'no-active-shift', 'no-shift-today'];
   process.exit(results.some((r) => !BENIGN.includes(r.status)) ? 1 : 0);
 })().catch((err) => {
   console.error('ERROR:', err.message);
-  postResultsToGitHubIssue([{ site: '(crash)', status: `error: ${err.message}` }], 'Moss Vale Check-in', new Date().toLocaleString('en-AU', { timeZone: 'Australia/Sydney' }));
+  postResultsToGitHubIssue([{ site: '(crash)', status: `error: ${err.message}` }], 'Moss Vale Check-in + out', new Date().toLocaleString('en-AU', { timeZone: 'Australia/Sydney' }));
   process.exit(1);
 });

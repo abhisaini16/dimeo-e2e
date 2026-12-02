@@ -1,5 +1,7 @@
+// Kept for manual/on-demand use. Planner does not queue this: the check-in job already
+// checks out within ~1 minute in the same session.
 // Checks out of Mittagong-PO at today's deterministic target: the same check-in moment
-// computed by run-mittagong-checkin.js, plus a 60-75 min delay (also derived from today's
+// computed by run-mittagong-checkin.js, plus a 1 min delay (also derived from today's
 // date hash, so this script independently arrives at the identical target without
 // needing to read any state back from the check-in run). One invocation per day.
 const sitesList = require('../tests/data/checkin-sites.json');

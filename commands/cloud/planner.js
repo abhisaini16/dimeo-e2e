@@ -29,7 +29,7 @@ const PLAN_SITES = SITES.filter((s) => !DISABLED_SITES.has(s));
 // Check-in job also checks out immediately (~1 min session). Still sequenced as a short
 // block for same-login spacing, but no separate checkout Cloud Task (a second job 1 min
 // later would overlap the first, same login).
-const IMMEDIATE_CHECKOUT = new Set(['ulladulla']);
+const IMMEDIATE_CHECKOUT = new Set(['ulladulla', 'bowral', 'mittagong', 'moss-vale']);
 
 const PROJECT = process.env.GCP_PROJECT || 'cbr-automation-510513';
 const REGION = process.env.GCP_REGION || 'australia-southeast1';
@@ -131,7 +131,8 @@ function reservedBlocks(base, acct) {
 // 2026-11-17 (Abhi): Rajat at Canberra GPO must check in 6:04-6:32pm and stay 287-301 min (140-162 since 2026-11-18),
 // so the 3-min GLOBAL_GAP must not nudge him outside that. Safe because his login is used
 // at no other site (no same-account gap to keep); other sites still space around him.
-const EXACT_SITES = new Set(['city-post-rajat']);
+// 2026-12-02 (Abhi): Bowral/Mittagong/Moss Vale (Nisarg) start at exactly 5:30pm then 50-70 min apart (lib/nisarg-chain.js).
+const EXACT_SITES = new Set(['city-post-rajat', 'bowral', 'mittagong', 'moss-vale']);
 
 // Events whose time is tied to an earlier event and must stay within a window of it
 // (2026-11-19, Abhi's rules): Merimbula on Shashika's login starts 27-34 min after her

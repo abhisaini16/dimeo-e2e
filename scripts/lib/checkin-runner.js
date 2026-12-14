@@ -48,15 +48,29 @@ async function runGroup(group, { headless = true, mode = 'both', interSiteDelayM
   const log = (...a) => console.log(`[${group.id}]`, ...a);
 
   try {
-    await page.goto('https://portal.dimeo.com.au/login/', { waitUntil: 'networkidle' });
-    await page.locator('#id_username').fill(group.email);
-    await page.getByRole('button', { name: /log in/i }).first().click();
-    await page.waitForLoadState('networkidle');
-    await page.locator('input[type="password"]').first().fill(group.password);
-    await Promise.all([
-      page.waitForLoadState('networkidle'),
-      page.getByRole('button', { name: /log in/i }).first().click(),
-    ]);
+    // 2026-12-14: Dimeo's login intermittently hangs after the "Log in" click (the click
+    // lands but the navigation never finishes, so Playwright's click times out after 30s).
+    // Queenbeyan-PO and Yass-PO check-ins were lost this way on 14 Dec, and a Queenbeyan
+    // check-out retry hit it again. Don't wait on the click's navigation; wait for the next
+    // page element instead, and retry the whole login up to 3 times.
+    let loggedIn = false;
+    for (let attempt = 1; attempt <= 3 && !loggedIn; attempt++) {
+      try {
+        await page.goto('https://portal.dimeo.com.au/login/', { waitUntil: 'domcontentloaded', timeout: 45_000 });
+        await page.locator('#id_username').fill(group.email, { timeout: 20_000 });
+        await page.getByRole('button', { name: /log in/i }).first().click({ noWaitAfter: true, timeout: 20_000 });
+        const pw = page.locator('input[type="password"]').first();
+        await pw.waitFor({ state: 'visible', timeout: 30_000 });
+        await pw.fill(group.password);
+        await page.getByRole('button', { name: /log in/i }).first().click({ noWaitAfter: true, timeout: 20_000 });
+        await page.waitForURL(/\/mobile(\/|$)/, { timeout: 30_000 }).catch(() => {});
+        loggedIn = /\/mobile(\/|$)/.test(page.url());
+        if (!loggedIn && attempt < 3) log(`Login attempt ${attempt} did not reach the portal (at ${page.url()}); retrying...`);
+      } catch (err) {
+        if (attempt === 3) throw err;
+        log(`Login attempt ${attempt} failed (${String(err.message).split('\n')[0]}); retrying...`);
+      }
+    }
 
     // Dimeo's post-login landing page changed from /mobile/ to /mobile/shifts/ at some
     // point - accept /mobile itself or any sub-path under it, not just the exact root.

@@ -1,4 +1,4 @@
-// Checks in to the moss-vale PO at today's deterministic target (Bowral 5:30pm, then Mittagong and Moss Vale
+// Checks in to the moss-vale PO at today's deterministic target (Bowral 5:20-5:40pm, then Mittagong and Moss Vale
 // 50-70 min apart; see lib/nisarg-chain.js and lib/moss-vale-schedule.js) and checks out
 // immediately in the same session (within ~1 minute). The planner does not queue a separate
 // checkout task, so this is the only invocation per day.

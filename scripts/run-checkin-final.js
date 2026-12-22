@@ -1,15 +1,12 @@
-// A fixed, curated set of sites, run in this exact sequence with a 5-minute gap
-// before every single site (even ones sharing an account/login session) — not all
-// signed in at once. Runs every day of the week; a site with no shift today just
-// reports "no-active-shift"/"no-shift-today" via the live portal check in
-// checkin-runner.js, which is a normal, expected outcome, not an error.
-// Bega-Medical intentionally isn't here — it runs on its own separate 10pm
-// trigger instead (see bega-medical-checkin.yml).
+// Manual fallback for the weekday evening batch. The live path is the morning planner,
+// which queues one Cloud Task per site at a randomized time (see batch-plan.js).
+// Check-in-only sites stop after check-in; PSD sites check in and check out immediately.
+// Bega-Medical is not in this batch — the planner queues it separately around 10pm.
 const fs = require('fs');
 const sitesList = require('../tests/data/checkin-sites.json');
 const { runGroup } = require('./lib/checkin-runner');
 const { iconFor, postResultsToGitHubIssue } = require('./lib/notify');
-const { planBatch, gapMs, dateKeyOf } = require('./lib/batch-plan');
+const { planBatch, gapMs, dateKeyOf, CHECKIN_ONLY } = require('./lib/batch-plan');
 const { sydneyNow } = require('./lib/mawson-schedule');
 
 const INTER_SITE_DELAY_MS = 5 * 60 * 1000;
@@ -19,7 +16,7 @@ const SAME_ACCOUNT_GAP_MS = 10 * 60 * 1000;
 const SEPARATE_SESSION = new Set(['westfield-woden-hcf', 'ph-kingston']);
 
 // These sites only ever need a check-in (the portal finishes the shift itself).
-const CHECKIN_ONLY = new Set(['kingston-gallagher', 'qbe', 'suncorp-phillip', 'westfield-woden-hcf', 'ph-ainslie', 'ph-kingston', 'ph-jerrabomberra']);
+// CHECKIN_ONLY comes from batch-plan.js.
 // Which Sydney weekdays (0=Sun..6=Sat) each site is signed in on. PSD sites: Mon/Wed/Fri
 // nights only; everything else Mon-Fri. Public holidays are NOT special-cased — the
 // script still runs and the live portal reports no-active-shift. Set RUN_ALL_DAYS=true

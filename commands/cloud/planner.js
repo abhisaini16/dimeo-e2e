@@ -6,8 +6,8 @@
 //
 // Clash rules (a later event is pushed back; order is preserved):
 //   * SAME login: two actions on different sites sharing one account stay >= SAME_ACCOUNT_GAP
-//     apart, so they always happen strictly one after the other. The 6pm batch and the
-//     10pm Bega-Medical job are treated as reserved slots for their accounts.
+//     apart, so they always happen strictly one after the other. The weekday evening batch
+//     and the nightly Bega-Medical job are treated as reserved slots for their accounts.
 //   * ANY login: no two actions closer than GLOBAL_GAP, so logins don't bunch up.
 //   * RANDOM_GAP_ACCOUNTS logins additionally get whole-session non-overlap: see
 //     sequenceAccountBlocks() below — one site's checkin->checkout session can't start
@@ -51,7 +51,10 @@ const GLOBAL_GAP = 3 * MIN;
 // a superset guarantee and simpler to reason about.
 // 2026-10-30 (Abhi): EVERY login now gets a 27-34 min gap between different sites,
 // whole sessions included (shared helper in scripts/lib/batch-plan.js).
-const { planBatch, gapMs } = require('../scripts/lib/batch-plan');
+const { planBatch, gapMs, CHECKIN_ONLY } = require('../scripts/lib/batch-plan');
+const { hhmmKey, differMinute, addDays, isWeekday } = require('../scripts/lib/daily-vary');
+const begaMedical = require('../scripts/lib/bega-medical-schedule');
+const jindabyne = require('../scripts/lib/jindabyne-schedule');
 function accountGap(e) { return gapMs(e.dateKey, e.account, e.site, e.action); }
 
 // For a RANDOM_GAP_ACCOUNTS login, a plain pairwise gap between nearest events isn't
@@ -118,22 +121,73 @@ function accounts() {
   return Object.fromEntries(list.map((s) => [s.id, s.email.toLowerCase()]));
 }
 
-// Fixed-time jobs that also use logins: the 6pm batch (6-min slots, in order; PSD sites
-// Mon/Wed/Fri only; PSD-Manuka never before 6:45pm) and Bega-Medical at 10pm Mon-Fri.
+// Reserved slots that also use logins: the weekday evening batch (randomized start and
+// gaps; PSD sites Mon/Wed/Fri only; PSD-Manuka never before 6:45pm) and Bega-Medical
+// every night around 10pm. Jindabyne is queued separately and is not a reserved block
+// (owner asked that it run regardless of other sites on the same login).
 function reservedBlocks(base, acct) {
-  const dow = base.getDay();
-  if (dow < 1 || dow > 5) return [];
-  const at = (h, m) => new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, m, 0).getTime();
-  const blocks = planBatch(base, acct).map((p) => ({ label: `batch:${p.id}`, account: p.account, lo: p.time - MIN, hi: p.time + 3 * MIN }));
-  blocks.push({ label: 'bega-medical', account: acct['bega-medical'], lo: at(22, 0) - MIN, hi: at(22, 0) + 3 * MIN });
+  const blocks = [];
+  if (isWeekday(base)) {
+    for (const p of planBatch(base, acct)) {
+      blocks.push({ label: `batch:${p.id}`, account: p.account, lo: p.time - MIN, hi: p.time + 3 * MIN, time: p.time });
+    }
+  }
+  if (acct['bega-medical']) {
+    const t = begaMedical.computeTargets(base).checkinTarget.getTime();
+    blocks.push({ label: 'bega-medical', account: acct['bega-medical'], lo: t - MIN, hi: t + 3 * MIN, time: t });
+  }
   return blocks;
+}
+
+function previousRunBase(base, site) {
+  let d = addDays(base, -1);
+  for (let i = 0; i < 8; i++) {
+    if (MON_FRI_ONLY.has(site) && !isWeekday(d)) { d = addDays(d, -1); continue; }
+    const lib = require(`../scripts/lib/${site}-schedule`);
+    if (lib.computeTargets(d)) return d;
+    d = addDays(d, -1);
+  }
+  return null;
+}
+
+// Walk previous run days so today's raw check-in is compared with yesterday's
+// already-nudged minute, not yesterday's un-nudged hash. Checkout moves with
+// check-in so the stay length is unchanged.
+function variedCheckinMs(site, base, lookback = 21) {
+  const lib = require(`../scripts/lib/${site}-schedule`);
+  let prev = null;
+  let today = null;
+  for (let i = lookback; i >= 0; i--) {
+    const d = addDays(base, -i);
+    if (MON_FRI_ONLY.has(site) && !isWeekday(d)) continue;
+    const t = lib.computeTargets(d);
+    if (!t) continue;
+    const dayLo = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0).getTime();
+    const dayHi = dayLo + 24 * 60 * MIN - 1;
+    today = differMinute(t.checkinTarget.getTime(), prev, dayLo, dayHi);
+    prev = today;
+  }
+  return today;
+}
+
+function varyRawTargets(rawTargets, base) {
+  const skip = new Set(['bowral', 'mittagong', 'moss-vale', 'merimbula-shashika', 'city-post-mohammed', 'city-post-rajat']);
+  for (const site of PLAN_SITES) {
+    const t = rawTargets[site];
+    if (!t || skip.has(site)) continue;
+    const next = variedCheckinMs(site, base);
+    if (next == null) continue;
+    const dur = t.checkoutTarget.getTime() - t.checkinTarget.getTime();
+    t.checkinTarget = new Date(next);
+    t.checkoutTarget = new Date(next + dur);
+  }
 }
 
 // Sites whose schedule-lib times are used EXACTLY, never pushed by clash-spacing.
 // 2026-11-17 (Abhi): Rajat at Canberra GPO must check in 6:04-6:32pm and stay 287-301 min (140-162 since 2026-11-18),
 // so the 3-min GLOBAL_GAP must not nudge him outside that. Safe because his login is used
 // at no other site (no same-account gap to keep); other sites still space around him.
-// 2026-12-02 (Abhi): Bowral/Mittagong/Moss Vale (Nisarg) start at exactly 5:30pm then 50-70 min apart (lib/nisarg-chain.js).
+// 2026-12-02 (Abhi): Bowral/Mittagong/Moss Vale (Nisarg) stay on their chain times (Bowral 5:20-5:40pm, then 50-70 min apart).
 const EXACT_SITES = new Set(['city-post-rajat', 'bowral', 'mittagong', 'moss-vale']);
 
 // Events whose time is tied to an earlier event and must stay within a window of it
@@ -149,6 +203,63 @@ const CHAINED = {
   'city-post-mohammed:checkin': { anchor: 'city-post-rajat:checkin', max: 9 * MIN },
   'city-post-mohammed:checkout': { anchor: 'city-post-mohammed:checkin', max: 162 * MIN },
 };
+
+const RESOLVE_CACHE = new Map();
+function resolveDay(base, acct, lookback = 10) {
+  const cacheKey = `${base.getFullYear()}-${base.getMonth()}-${base.getDate()}:${lookback}`;
+  if (RESOLVE_CACHE.has(cacheKey)) return RESOLVE_CACHE.get(cacheKey);
+  const weekend = base.getDay() === 0 || base.getDay() === 6;
+  const rawTargets = {};
+  for (const site of PLAN_SITES) {
+    const lib = require(`../scripts/lib/${site}-schedule`);
+    rawTargets[site] = MON_FRI_ONLY.has(site) && weekend ? null : lib.computeTargets(base);
+  }
+  varyRawTargets(rawTargets, base);
+  const blocks = reservedBlocks(base, acct);
+  sequenceAccountBlocks(rawTargets, PLAN_SITES, acct, blocks);
+
+  const events = [];
+  for (const site of PLAN_SITES) {
+    const t = rawTargets[site];
+    if (!t) continue;
+    if (!acct[site]) throw new Error(`no account for ${site} in checkin-sites.json`);
+    for (const [action, target] of [['checkin', t.checkinTarget], ['checkout', t.checkoutTarget]]) {
+      if (action === 'checkout' && IMMEDIATE_CHECKOUT.has(site)) continue;
+      events.push({ site, action, account: acct[site], orig: target.getTime(), dateKey: t.dateKey });
+    }
+  }
+
+  let final = resolve(events.map((e) => ({ ...e })), blocks);
+  if (lookback > 0) {
+    const prevCache = {};
+    const prevPlan = (d) => {
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      if (!prevCache[key]) prevCache[key] = resolveDay(d, acct, lookback - 1);
+      return prevCache[key];
+    };
+    for (let pass = 0; pass < 12; pass++) {
+      let bumped = false;
+      for (const e of events) {
+        const prevBase = previousRunBase(base, e.site);
+        if (!prevBase) continue;
+        const prevE = prevPlan(prevBase).final.find((p) => p.site === e.site && p.action === e.action);
+        const cur = final.find((p) => p.site === e.site && p.action === e.action);
+        if (prevE && cur && hhmmKey(cur.time) === hhmmKey(prevE.time)) {
+          // Clash-spacing may have already pushed this event past its raw orig, so
+          // bump from the later of orig and the colliding final time.
+          e.orig = Math.max(e.orig, cur.time) + 60_000;
+          bumped = true;
+        }
+      }
+      if (!bumped) break;
+      final = resolve(events.map((ev) => ({ ...ev })), blocks);
+    }
+  }
+  final = final.sort((a, b) => a.time - b.time);
+  const built = { rawTargets, blocks, events, final };
+  RESOLVE_CACHE.set(cacheKey, built);
+  return built;
+}
 
 // Pushes events (forward only) until every rule holds. Returns events with `time` final.
 function resolve(events, blocks) {
@@ -212,27 +323,25 @@ async function enqueue(token, name, whenMs, jobName) {
   const base = DRY && dateArg ? new Date(`${dateArg}T09:00:00`) : first.sydneyNow();
   const weekend = base.getDay() === 0 || base.getDay() === 6;
 
-  const rawTargets = {};
+  const built = resolveDay(base, acct, 10);
+  const { rawTargets, blocks, events, final } = built;
   for (const site of PLAN_SITES) {
-    const lib = require(`../scripts/lib/${site}-schedule`);
-    rawTargets[site] = MON_FRI_ONLY.has(site) && weekend ? null : lib.computeTargets(base);
+    if (!rawTargets[site]) lines.push(`➖ ${site}: no shift today`);
+    else if (!acct[site]) throw new Error(`no account for ${site} in checkin-sites.json`);
   }
-  const blocks = reservedBlocks(base, acct);
-  sequenceAccountBlocks(rawTargets, PLAN_SITES, acct, blocks);
-
-  const events = [];
-  for (const site of PLAN_SITES) {
-    const t = rawTargets[site];
-    if (!t) { lines.push(`➖ ${site}: no shift today`); continue; }
-    if (!acct[site]) throw new Error(`no account for ${site} in checkin-sites.json`);
-    for (const [action, target] of [['checkin', t.checkinTarget], ['checkout', t.checkoutTarget]]) {
-      if (action === 'checkout' && IMMEDIATE_CHECKOUT.has(site)) continue;
-      events.push({ site, action, account: acct[site], orig: target.getTime(), dateKey: t.dateKey });
+  const names = siteNames();
+  const dateKey = `${base.getFullYear()}-${base.getMonth() + 1}-${base.getDate()}`;
+  const extras = [];
+  for (const b of blocks) {
+    if (b.label === 'bega-medical') {
+      extras.push({ site: 'bega-medical', action: 'checkin', time: b.time, job: 'bega-medical', label: `${fmt(b.time)} bega-medical check-in` });
+    } else if (b.label.startsWith('batch:')) {
+      const id = b.label.slice(6);
+      extras.push({ site: id, action: 'batch', time: b.time, job: `batch-${id}`, label: `${fmt(b.time)} ${id} batch` });
     }
   }
-
-  const final = resolve(events, blocks).sort((a, b) => a.time - b.time);
-  const names = siteNames();
+  const jin = jindabyne.computeTargets(base);
+  extras.push({ site: 'jindabyne', action: 'nightly', time: jin.checkinTarget.getTime(), job: 'jindabyne-nightly', label: `${fmt(jin.checkinTarget.getTime())} jindabyne check-in + out` });
   for (const e of final) {
     const slip = Math.round((e.time - e.orig) / MIN);
     const label = `${fmt(e.time)} ${e.site} ${e.action}${slip >= 1 ? ` (+${slip}m clash-spacing)` : ''}`;
@@ -246,16 +355,29 @@ async function enqueue(token, name, whenMs, jobName) {
     } catch (err) { failed++; lines.push(`❌ ${label}: ${err.message}`); }
   }
 
+  extras.sort((a, b) => a.time - b.time);
+  for (const x of extras) {
+    const when = x.time - LEAD_MS;
+    if (when <= now && !(DRY && dateArg)) { lines.push(`⏭ ${x.label} (already past, skipped)`); continue; }
+    if (DRY) { lines.push(`(dry) ${x.label}`); continue; }
+    if (NOTIFY_ONLY) continue;
+    try {
+      const res = await enqueue(token, `${x.site}-${x.action}-${dateKey.replace(/\W/g, '-')}-${hhmm(x.time)}`, when, x.job);
+      lines.push(`${res === 'exists' ? '☑️' : '🗓'} ${x.label}`);
+    } catch (err) { failed++; lines.push(`❌ ${x.label}: ${err.message}`); }
+  }
+
   let header = `Plan for ${base.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' })}`;
   if (NOTIFY_ONLY) {
-    // the fixed-time jobs: 6pm batch (sites in order) and the 10pm Bega-Medical check-in
-    const CHECKIN_ONLY = new Set(['kingston-gallagher', 'qbe', 'suncorp-phillip', 'westfield-woden-hcf', 'ph-ainslie', 'ph-kingston', 'ph-jerrabomberra']);
+    // Weekday batch, Bega-Medical, and Jindabyne: randomized times from the same plan
+    // the morning planner queues.
     const batchLines = [];
     for (const b of blocks) {
       const id = b.label.replace('batch:', '');
-      if (b.label === 'bega-medical') batchLines.push(`• ${fmt(b.lo + MIN)}  ${names['bega-medical']} (${acct['bega-medical']}) check-in`);
-      else batchLines.push(`• about ${fmt(b.lo + MIN)}  ${names[id] || id} (${acct[id]}) ${CHECKIN_ONLY.has(id) ? 'check-in' : 'check-in + check-out'} (daily batch)`);
+      if (b.label === 'bega-medical') batchLines.push(`• ${fmt(b.time)}  ${names['bega-medical'] || 'bega-medical'} (${acct['bega-medical']}) check-in`);
+      else batchLines.push(`• ${fmt(b.time)}  ${names[id] || id} (${acct[id]}) ${CHECKIN_ONLY.has(id) ? 'check-in' : 'check-in + check-out'} (daily batch)`);
     }
+    batchLines.push(`• ${fmt(jin.checkinTarget.getTime())}  ${names.jindabyne || 'Jindabyne PO'} (${acct.jindabyne || 'jindabyne'}) check-in + check-out`);
 
     // Grouped-by-shared-login format (owner asked 2026-10-10): one "in -> out" line per
     // site, sites grouped under their shared-login nickname so it's obvious at a glance
@@ -314,7 +436,7 @@ async function enqueue(token, name, whenMs, jobName) {
     if (gpoLines.length) sections.push('Canberra GPO:', ...gpoLines, '');
     soloSites.sort((a, b) => bySite[a].checkin - bySite[b].checkin);
     if (soloSites.length) sections.push('Other sites:', ...soloSites.map((s) => siteLine(s, true)), '');
-    if (batchLines.length) sections.push('Daily batch / fixed-time:', ...batchLines, '');
+    if (batchLines.length) sections.push('Daily batch / evening jobs:', ...batchLines, '');
 
     const noShiftSites = lines.filter((l) => l.startsWith('➖')).map((l) => l.match(/➖ (\S+):/)[1]);
     lines.length = 0;

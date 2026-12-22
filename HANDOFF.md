@@ -27,17 +27,21 @@ Playwright scripts log in to the Dimeo cleaner portal (`portal.dimeo.com.au`) an
 - **Scheduling (Cloud Scheduler, Australia/Sydney, so no DST hacks):**
   - `dimeo-planner` 00:05 daily and `dimeo-planner-retry` 03:00: `commands/cloud/planner.js` computes today's random times and creates one
     Cloud Task per check-in/check-out in queue `dimeo-actions`; each task starts the job `now-<site>-<action>` 45s early. Silent unless it fails.
-  - `dimeo-plan-message` **7:00am daily**: sends the day's plan to Telegram (12-hour clock, includes the 6pm batch and Bega-Medical).
+  - `dimeo-plan-message` **7:00am daily**: sends the day's plan to Telegram (12-hour clock, includes the weekday batch, Bega-Medical, and Jindabyne).
     Format (owner asked 2026-10-10): grouped by shared-login nickname, one `site: Xpm in -> Ypm out` line per site, sites
     within a group in chronological order — Shikha (Mitchell/Greenway/Phillip), Aashu (Macquarie/Kingston/Dickson), Aus
     (Griffith/Mawson/Weston), Abhi (Queenbeyan/Fyshwick), Tzangpo (Belconnen, solo), then a separate Canberra GPO section
-    (Kinley/Rajat, independent accounts), then "Other sites" for everything else solo, then the daily batch/Bega-Medical
-    fixed-time jobs, then a trailing line naming any site with no shift that day. See the grouping logic in `planner.js`'s
+    (Kinley/Rajat, independent accounts), then "Other sites" for everything else solo, then the daily batch / evening jobs
+    (randomized times), then a trailing line naming any site with no shift that day. See the grouping logic in `planner.js`'s
     `NOTIFY_ONLY` branch (`GROUP_LABELS`/`GROUP_ORDER`/`CANBERRA_GPO`).
-  - `dimeo-daily-batch` 6:00pm Mon-Fri (`scripts/run-checkin-final.js`): sites in order with a 5-min gap; PSD sites Mon/Wed/Fri only;
-    Kingston-Gallagher, QBE, Suncorp-Phillip are check-in only; PSD-Manuka is held until 6:45pm (shares a login with Griffith).
-  - `dimeo-bega-medical` 10:00pm Mon-Fri, check-in only.
-  - `dimeo-jindabyne-nightly` **11:50pm every night**: check-in then immediate check-out at Jindabyne PO (`scripts/run-manual.js`, `SITE_ID=jindabyne`) on the Abhi Abhi login (`abhiaus980@`, same as Fyshwick/Queenbeyan/Suncorp). Intentionally not in the planner `SITES` list (no random schedule, not held for same-login spacing). Added 2026-11-30.
+  - Weekday evening batch (Mon-Fri): the planner queues one Cloud Task per site (`batch-<id>`, `scripts/run-batch-site.js`)
+    at a randomized time. Start is 5:54-6:14pm, gaps between sites are 5-11 min, same-login sites stay 27-34 min apart,
+    PSD sites Mon/Wed/Fri only, PSD-Manuka not before 6:45pm plus a 0-12 min daily offset. Check-in-only sites stay
+    check-in only; PSD sites check in and check out immediately. `run-checkin-final.js` remains a manual fallback with no cron.
+  - Bega-Medical: every night, check-in only, planner-queued around 10:00-10:25pm (`lib/bega-medical-schedule.js`).
+  - Jindabyne PO: every night, check-in then immediate check-out, planner-queued 11:30-11:55pm so it never crosses midnight
+    (`lib/jindabyne-schedule.js`, job `jindabyne-nightly`). Still not in planner `SITES` and not held for same-login spacing.
+  - After clash-spacing, the planner also keeps each site off the previous run day's clock-minute.
 - **Per-site windows** are in `scripts/lib/<site>-schedule.js` (deterministic hash of the date). Check-in windows are 10-15 min wide on 5-minute marks.
   Mon-Fri only: yass (5:00-5:15pm), cooma (5:45-6:00pm), macquarie, bega-po, merimbula, griffith, narooma, mawson, phillip, mitchell, dickson (6:00-6:10pm).
   Weekday + Saturday: queenbeyan, kingston, fyshwick, belconnen (6:15-6:30pm, same window both day-types since 2026-10-08), weston, greenway.
@@ -193,7 +197,7 @@ Hostname `cbr-pi`, user `cbr-pi`, Debian 13, Sydney time, microSD, Wi-Fi. Passwo
 
 ## Owner preferences
 - Telegram times in the normal 12-hour clock. Pi screen = Raspberry Pi Connect, always. Command51 bot is for its own operations only; Pi things use the Pi-Admin bot.
-- Jindabyne was out of scope until 2026-11-30; it now runs nightly at 11:50pm Sydney (see `dimeo-jindabyne-nightly` below). Change the weak passwords is an OPEN item (they were shared in chat); A$12 hard cap is still off.
+- Jindabyne was out of scope until 2026-11-30; it now runs nightly in a 11:30-11:55pm Sydney window (see scheduling above). Change the weak passwords is an OPEN item (they were shared in chat); A$12 hard cap is still off.
 - **BMD (Whitlam Site Shed) added 2026-10-18**, no longer out of scope: owner gave the real address/coords (Coppins Crossing
   Road, Whitlam ACT; -35.281466/149.043711, replacing the old no-street-address placeholder) and asked for a daily sign-in/out
   attempt using the abhiaus980 login (same as Fyshwick/Queenbeyan) — NOT the old Ugyenzeppa55 login checkin-sites.json had on
@@ -419,9 +423,16 @@ that login is still checked in or out at other sites.
 ### 2026-12-02 ~10:30pm (Abhi, t280u): Bowral, Mittagong, Moss Vale POs added to the planner — secret `checkin-sites` v30
 - Dimeo approved Nisarg's site registrations (Bowral/Mittagong/Moss Vale cards are clickable on `nisargkumar.karnavat@mailbx.au`; Moss Vale shifts show on his login too).
 - New sites `bowral`, `mittagong`, `moss-vale` (Bowral-PO / Mittagong-PO / Moss-Vale-PO), **Mon-Fri only** (`MON_FRI_ONLY`), all on Nisarg's login. `scripts/lib/nisarg-chain.js` + per-site `<site>-schedule.js`, `scripts/run-<site>-checkin|checkout.js` (cloned from Ulladulla), ids added to `jobs.js` `SITES`.
-- Timing (Abhi): each site is one ~1 min session (check-in job does `mode: 'both'`, planner `IMMEDIATE_CHECKOUT`, no separate checkout task). Bowral starts exactly 5:30pm, Mittagong 50-70 min later, Moss Vale 50-70 min after Mittagong (deterministic hash of the date). All three are in `EXACT_SITES` so clash-spacing doesn't move them.
+- Timing (Abhi): each site is one ~1 min session (check-in job does `mode: 'both'`, planner `IMMEDIATE_CHECKOUT`, no separate checkout task). Bowral starts in 5:20-5:40pm (was exactly 5:30pm until 2026-12-22), Mittagong 50-70 min later, Moss Vale 50-70 min after Mittagong (deterministic hash of the date). All three are in `EXACT_SITES` so clash-spacing doesn't move them.
 - Secret **v30**: `moss-vale` repointed from Birendra's Gmail to Nisarg's login (`bowral`/`mittagong` already on Nisarg since v25). 40 entries.
 
 ### 2026-12-02 ~10:45pm (Abhi, t286u): stop Cooma Vale St automation; Sharp St only
 - `cooma` (COOMA-VALE ST-PO, 25 Vale Street, Dimeo site 15069) added to planner `DISABLED_SITES` (same pattern as Kinley `city-post`). Scripts and the `cooma` secret entry stay for manual use. `cooma-sharp` (site 15544, Minh's login as of secret v31) remains planned.
 - No secret change (still v31). No Vale St Cloud Tasks were queued for tonight or 3 Dec (2 Dec Vale St already finished; 3 Dec planner had not run yet).
+
+### 2026-12-22: irregular daily times for every automated site
+- Owner asked that no automated site land on the same clock-minute every day, with natural gaps. The four previously fixed jobs (Bowral, Bega-Medical, Jindabyne, weekday batch) now get hashed daily times. Existing planner sites already hashed a window; the planner now also nudges a site if clash-spacing would reuse the previous run day's minute.
+- Bowral starts 5:20-5:40pm; Mittagong and Moss Vale stay 50-70 min apart; all three still check out within ~1 min.
+- Bega-Medical, Jindabyne, and each weekday batch site are queued by the morning planner as Cloud Tasks. Their old Cloud Scheduler crons are removed from `jobs.js`, so `deploy-scheduler.js` will delete `dimeo-daily-batch`, `dimeo-bega-medical`, and `dimeo-jindabyne-nightly`.
+- Deploy order: rebuild+redeploy the `dimeo-checkin` image first, then `node commands/cloud/deploy-scheduler.js`, then `gcloud scheduler jobs run dimeo-planner --location=australia-southeast1`. Deploying the scheduler before the new image would drop the old crons before the planner can queue the replacements. Do not resume BMD or re-enable disabled sites (`city-post`, `merimbula`, `cooma`).
+- Check with `TZ=Australia/Sydney node scripts/verify-irregular-schedule.js`. The script builds a temporary container-like layout and needs a local gitignored `tests/data/checkin-sites.json` (dummy accounts are enough).

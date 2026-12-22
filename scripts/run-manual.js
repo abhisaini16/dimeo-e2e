@@ -5,7 +5,7 @@ const sitesList = require('../tests/data/checkin-sites.json');
 const { runGroup } = require('./lib/checkin-runner');
 const { iconFor, postResultsToGitHubIssue } = require('./lib/notify');
 
-const CHECKIN_ONLY = new Set(['kingston-gallagher', 'qbe', 'suncorp-phillip', 'bega-medical']);
+const CHECKIN_ONLY = new Set(['kingston-gallagher', 'qbe', 'suncorp-phillip', 'bega-medical', 'westfield-woden-hcf', 'ph-ainslie', 'ph-kingston', 'ph-jerrabomberra']);
 const BENIGN = ['checked-in', 'already-checked-in', 'done', 'already-done', 'checked-in-awaiting-checkout', 'no-active-shift', 'no-shift-today'];
 
 (async () => {
